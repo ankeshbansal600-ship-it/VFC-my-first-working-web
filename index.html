@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VFC — Vivek Food Center</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#fffaf4;--ink:#24211e;--muted:#766e66;--brand:#e65b25;--line:#eee3d8;--card:#fff;--green:#198754}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 15px;background:var(--brand);color:#fff;font-weight:700}button.secondary{background:#f2e9e0;color:var(--ink)}button.danger{background:#b42318}button:disabled{opacity:.5;cursor:not-allowed}
+header{position:sticky;top:0;background:#fffdf9ee;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);z-index:5;padding:12px max(16px,calc((100vw - 1150px)/2));display:flex;align-items:center;gap:14px}header h1{font-size:19px;margin:0}header small{display:block;color:var(--muted)}.spacer{flex:1}.wrap{max-width:1150px;margin:auto;padding:22px 16px}.hero{background:linear-gradient(120deg,#402216,#a94720);color:#fff;border-radius:24px;padding:32px;margin:8px 0 24px}.hero h2{font-size:clamp(28px,5vw,46px);margin:0 0 8px}.hero p{color:#ffe3d2;margin:0}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.toolbar input{flex:1;min-width:180px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}.foodimg{width:100%;height:150px;object-fit:cover;background:#f3e9df}.pad{padding:14px}.price{font-weight:800;color:var(--brand);font-size:18px}.muted{color:var(--muted)}.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0}.hidden{display:none!important}.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0}.tabs button{white-space:nowrap}.tabs button.active{background:#34251e}.field{display:grid;gap:6px;margin:10px 0}.field input,.field textarea,.field select,input,textarea,select{border:1px solid #dfd3c8;border-radius:10px;padding:11px;background:#fff;width:100%}.field textarea{min-height:75px}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:600px}td,th{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted)}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#f5e9df;font-size:12px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.stat b{font-size:25px;display:block}.notice{padding:12px;border-radius:12px;background:#fff2dc;color:#684414;margin:12px 0}.ok{background:#e8f7ed;color:#17683a}.banner{width:100%;max-height:180px;object-fit:cover;border-radius:14px}.right{text-align:right}.small{font-size:12px}.actions{display:flex;gap:7px;flex-wrap:wrap}footer{text-align:center;color:var(--muted);padding:30px}
+@media(max-width:600px){header{padding:10px 12px}.hero{padding:24px}.wrap{padding:14px}.hide-mobile{display:none}}
+</style>
+</head>
+<body>
+<header><div><h1>🍽️ VFC — Vivek Food Center</h1><small>Fresh food • Easy ordering</small></div><div class="spacer"></div><span id="userLabel" class="muted small"></span><button id="loginBtn">Login</button><button id="cartBtn" class="secondary">Cart <span id="cartCount">0</span></button><button id="adminBtn" class="secondary hidden">Admin</button></header>
+<main class="wrap" id="storeView">
+<section class="hero"><h2>भूख लगी है? VFC से ऑर्डर करें!</h2><p>ताज़ा खाना, आसान ऑर्डर — Pickup या Home Delivery.</p></section>
+<div id="bannerArea"></div>
+<div class="toolbar"><input id="search" placeholder="खाना खोजें..."><select id="categoryFilter"><option value="">सभी Categories</option></select></div>
+<div id="productGrid" class="grid"><p class="muted">मेन्यू लोड हो रहा है...</p></div>
+<section class="panel"><h3>मेरे ऑर्डर</h3><div id="myOrders" class="muted">अपने ऑर्डर देखने के लिए लॉगिन करें।</div></section>
+</main>
+<main class="wrap hidden" id="adminView">
+<div class="row between"><div><h2>VFC Admin Dashboard</h2><p class="muted">केवल अधिकृत Admins के लिए</p></div><button id="backStore" class="secondary">Customer Website</button></div>
+<div class="tabs" id="adminTabs">
+<button data-tab="overview" class="active">Overview</button><button data-tab="products">Products</button><button data-tab="orders">Orders</button><button data-tab="customers">Customers</button><button data-tab="banners">Banners</button><button data-tab="reports">Reports</button><button data-tab="admins" id="adminsTab">Admins</button><button data-tab="settings">Store Settings</button>
+</div><div id="adminContent"></div>
+</main>
+<footer>© <span id="year"></span> Vivek Food Center · Cash on Delivery / Store Pickup</footer>
+
+<dialog id="authDialog"><form method="dialog" class="panel" style="min-width:min(92vw,420px)"><div class="row between"><h3>Login / Sign up</h3><button class="secondary" value="cancel">✕</button></div>
+<p class="muted small">Google या OTP से लॉगिन करें।</p><button type="button" id="googleLogin" style="width:100%">Continue with Google</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<label class="field">Email OTP<input id="emailInput" type="email" placeholder="you@example.com"></label><button type="button" id="emailOtp" class="secondary" style="width:100%">Email OTP भेजें</button>
+<label class="field">Mobile number<input id="phoneInput" type="tel" placeholder="+91XXXXXXXXXX"></label><button type="button" id="phoneOtp" class="secondary" style="width:100%">SMS OTP भेजें</button>
+<label class="field">OTP<input id="otpInput" inputmode="numeric" placeholder="OTP"></label><button type="button" id="verifyOtp" style="width:100%">OTP Verify करें</button><p class="small muted">SMS OTP के लिए Supabase में Phone Auth और SMS provider सेट करना होगा।</p></form></dialog>
+
+<dialog id="cartDialog"><div class="panel" style="min-width:min(94vw,560px)"><div class="row between"><h3>Your Cart</h3><button class="secondary" id="closeCart">✕</button></div><div id="cartItems"></div><div class="row between"><b>Total</b><b id="cartTotal">₹0</b></div><hr><h3>Checkout</h3><div class="formgrid"><label class="field">पूरा नाम<input id="custName"></label><label class="field">फोन<input id="custPhone" type="tel"></label></div><label class="field">Order Type<select id="fulfilment"><option value="delivery">Home Delivery</option><option value="pickup">Store Pickup</option></select></label><label class="field" id="addressField">पूरा Delivery Address<textarea id="custAddress"></textarea></label><label class="field">नोट (वैकल्पिक)<input id="orderNote"></label><p class="muted small">Payment: Cash only. Delivery charge अभी ₹0 है; Admin इसे बाद में configure कर सकता है।</p><button id="placeOrder" style="width:100%">Place Order — Cash</button></div></dialog>
+
+<dialog id="editDialog"><div class="panel" style="min-width:min(94vw,520px)"><div class="row between"><h3 id="editTitle">Add Product</h3><button id="closeEdit" class="secondary">✕</button></div><input type="hidden" id="editId"><div class="formgrid"><label class="field">Name<input id="pName"></label><label class="field">Price (₹)<input id="pPrice" type="number" min="0"></label><label class="field">Category<input id="pCategory"></label><label class="field">Image URL<input id="pImage" placeholder="https://..."></label></div><label class="field">Description<textarea id="pDesc"></textarea></label><label><input id="pAvailable" type="checkbox" checked style="width:auto"> Available</label><button id="saveProduct" style="width:100%;margin-top:12px">Save Product</button></div></dialog>
+
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+const OWNER_EMAIL = "your-owner@gmail.com"; // इसे SQL में bootstrap किए गए Owner email से मिलाएं
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let session=null, profile=null, isAdmin=false, isOwner=false, products=[], categories=[], cart={};
+
+const $ = id => document.getElementById(id);
+const money = n => "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){alert(msg)}
+function setUserUI(){ $("userLabel").textContent=session?.user?.email||session?.user?.phone||""; $("loginBtn").textContent=session?"Logout":"Login"; $("adminBtn").classList.toggle("hidden",!isAdmin); }
+async function loadProfile(){
+ profile=null;isAdmin=false;isOwner=false;
+ if(session){const {data}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();profile=data;isAdmin=!!data?.is_admin;isOwner=!!data?.is_owner;}
+ setUserUI();
+}
+async function loadStore(){
+ const [{data:p,error:pe},{data:c},{data:b}] = await Promise.all([
+ sb.from("products").select("*").eq("is_available",true).order("created_at",{ascending:false}),
+ sb.from("categories").select("*").order("name"),
+ sb.from("banners").select("*").eq("is_active",true).order("sort_order")
+ ]);
+ if(pe){$("productGrid").innerHTML='<p class="muted">Menu setup pending. Supabase SQL चलाएँ।</p>';return;}
+ products=p||[];categories=c||[];
+ $("categoryFilter").innerHTML='<option value="">सभी Categories</option>'+categories.map(x=>`<option>${esc(x.name)}</option>`).join("");
+ $("productGrid").innerHTML=products.length?products.map(p=>`<article class="card"><img class="foodimg" src="${esc(p.image_url||"https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=700")}" alt="${esc(p.name)}"><div class="pad"><div class="row between"><b>${esc(p.name)}</b><span class="price">${money(p.price)}</span></div><p class="muted">${esc(p.description||"")}</p><div class="row between"><span class="pill">${esc(p.category||"Food")}</span><button onclick="addCart('${p.id}')">Add +</button></div></div></article>`).join(""):'<p class="muted">अभी कोई Food Item उपलब्ध नहीं है।</p>';
+ $("bannerArea").innerHTML=(b||[]).map(x=>`<img class="banner" src="${esc(x.image_url)}" alt="${esc(x.title)}" style="margin:6px 0">`).join("");
+}
+window.addCart=id=>{cart[id]=(cart[id]||0)+1;renderCart();$("cartCount").textContent=Object.values(cart).reduce((a,b)=>a+b,0);};
+function renderCart(){
+ const rows=Object.entries(cart).map(([id,q])=>{const p=products.find(x=>x.id===id);return p?`<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(p.name)} × ${q}</span><span>${money(p.price*q)} <button class="secondary" onclick="changeQty('${id}',-1)">−</button> <button class="secondary" onclick="changeQty('${id}',1)">+</button></span></div>`:""}).join("");
+ $("cartItems").innerHTML=rows||'<p class="muted">Cart खाली है।</p>';
+ $("cartTotal").textContent=money(Object.entries(cart).reduce((s,[id,q])=>s+(products.find(p=>p.id===id)?.price||0)*q,0));
+}
+window.changeQty=(id,n)=>{cart[id]=(cart[id]||0)+n;if(cart[id]<=0)delete cart[id];renderCart();$("cartCount").textContent=Object.values(cart).reduce((a,b)=>a+b,0)};
+async function loadMyOrders(){
+ if(!session){$("myOrders").textContent="अपने ऑर्डर देखने के लिए लॉगिन करें।";return;}
+ const {data,error}=await sb.from("orders").select("id,status,total,fulfilment,created_at,order_items(name,quantity,unit_price)").order("created_at",{ascending:false}).limit(20);
+ $("myOrders").innerHTML=error?esc(error.message):(data||[]).map(o=>`<div class="panel"><div class="row between"><b>Order #${o.id.slice(0,8)}</b><span class="pill">${esc(o.status)}</span></div><p>${(o.order_items||[]).map(i=>`${esc(i.name)} × ${i.quantity}`).join(", ")}</p><b>${money(o.total)}</b> · ${esc(o.fulfilment)} · <span class="small muted">${new Date(o.created_at).toLocaleString()}</span></div>`).join("")||"अभी कोई ऑर्डर नहीं।";
+}
+async function placeOrder(){
+ if(!session){toast("पहले Login करें।");$("authDialog").showModal();return;}
+ const lines=Object.entries(cart).map(([id,q])=>({p:products.find(x=>x.id===id),q})).filter(x=>x.p);
+ if(!lines.length){toast("Cart खाली है।");return;}
+ const fulfilment=$("fulfilment").value,name=$("custName").value.trim(),phone=$("custPhone").value.trim(),address=$("custAddress").value.trim();
+ if(!name||!phone||(fulfilment==="delivery"&&!address)){toast("नाम, फोन और Delivery Address भरें।");return;}
+ const total=lines.reduce((s,x)=>s+Number(x.p.price)*x.q,0);
+ const {data:order,error}=await sb.from("orders").insert({user_id:session.user.id,customer_name:name,phone,address:fulfilment==="delivery"?address:null,fulfilment,status:"Order Placed",payment_method:"Cash",total,note:$("orderNote").value.trim()}).select().single();
+ if(error){toast(error.message);return;}
+ const items=lines.map(x=>({order_id:order.id,product_id:x.p.id,name:x.p.name,quantity:x.q,unit_price:x.p.price}));
+ const {error:ie}=await sb.from("order_items").insert(items);
+ if(ie){toast("Order बना, लेकिन items save नहीं हुए: "+ie.message);return;}
+ cart={};renderCart();$("cartCount").textContent="0";$("cartDialog").close();toast("आपका Order सफलतापूर्वक Place हो गया!");await loadMyOrders();
+}
+function showTab(tab){
+ document.querySelectorAll("#adminTabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+ const c=$("adminContent");
+ if(tab==="overview")c.innerHTML='<div class="stats" id="stats"></div><div class="panel"><h3>Quick view</h3><p class="muted">Orders और sales की ताज़ा जानकारी के लिए Reports खोलें।</p></div>';
+ if(tab==="products")renderAdminProducts();
+ if(tab==="orders")renderAdminOrders();
+ if(tab==="customers")renderCustomers();
+ if(tab==="banners")renderBanners();
+ if(tab==="reports")renderReports();
+ if(tab==="admins")renderAdmins();
+ if(tab==="settings")renderSettings();
+ if(tab==="overview")loadStats();
+}
+async function adminCheck(){if(!isAdmin){toast("Admin access नहीं है।");return;} $("storeView").classList.add("hidden");$("adminView").classList.remove("hidden");showTab("overview");}
+async function loadStats(){const [{count:pc},{count:oc},{data:orders},{count:cc}]=await Promise.all([sb.from("products").select("*",{count:"exact",head:true}),sb.from("orders").select("*",{count:"exact",head:true}),sb.from("orders").select("total").in("status",["Delivered"]),sb.from("profiles").select("*",{count:"exact",head:true})]);$("stats").innerHTML=[["Products",pc||0],["Total Orders",oc||0],["Customers",cc||0],["Delivered Sales",money((orders||[]).reduce((s,o)=>s+Number(o.total),0))]].map(x=>`<div class="stat"><span class="muted">${x[0]}</span><b>${x[1]}</b></div>`).join("");}
+async function renderAdminProducts(){
+ const {data}=await sb.from("products").select("*").order("created_at",{ascending:false});
+ $("adminContent").innerHTML=`<div class="row between"><h3>Food Products</h3><button id="addProduct">+ Add Food</button></div><div class="tablewrap"><table><tr><th>Food</th><th>Category</th><th>Price</th><th>Available</th><th>Actions</th></tr>${(data||[]).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${money(p.price)}</td><td>${p.is_available?"Yes":"No"}</td><td><div class="actions"><button class="secondary" onclick="editProduct('${p.id}')">Edit</button><button class="danger" onclick="deleteProduct('${p.id}')">Delete</button></div></td></tr>`).join("")}</table></div><div class="panel"><h3>Categories</h3><div class="row"><input id="newCategory" placeholder="Category name"><button id="addCategory">Add</button></div><div>${(categories||[]).map(c=>`<span class="pill">${esc(c.name)}</span> `).join("")}</div></div>`;
+ $("addProduct").onclick=()=>openProduct();$("addCategory").onclick=addCategory;
+}
+window.editProduct=async id=>{const {data}=await sb.from("products").select("*").eq("id",id).single();openProduct(data)};
+window.deleteProduct=async id=>{if(confirm("इस Food Item को delete करें?")){const {error}=await sb.from("products").delete().eq("id",id);if(error)toast(error.message);else renderAdminProducts()}};
+function openProduct(p=null){$("editId").value=p?.id||"";$("pName").value=p?.name||"";$("pPrice").value=p?.price||"";$("pCategory").value=p?.category||"";$("pImage").value=p?.image_url||"";$("pDesc").value=p?.description||"";$("pAvailable").checked=p?.is_available??true;$("editTitle").textContent=p?"Edit Food":"Add Food";$("editDialog").showModal()}
+async function saveProduct(){const payload={name:$("pName").value.trim(),price:Number($("pPrice").value),category:$("pCategory").value.trim(),image_url:$("pImage").value.trim()||null,description:$("pDesc").value.trim(),is_available:$("pAvailable").checked};if(!payload.name||payload.price<0){toast("Food name और सही price भरें।");return;}let q=$("editId").value?sb.from("products").update(payload).eq("id",$("editId").value):sb.from("products").insert(payload);const {error}=await q;if(error)toast(error.message);else{$("editDialog").close();await loadStore();renderAdminProducts()}}
+async function addCategory(){const name=$("newCategory").value.trim();if(!name)return;const {error}=await sb.from("categories").insert({name});if(error)toast(error.message);else{const {data}=await sb.from("categories").select("*").order("name");categories=data||[];renderAdminProducts();$("categoryFilter").innerHTML='<option value="">सभी Categories</option>'+categories.map(x=>`<option>${esc(x.name)}</option>`).join("")}}
+async function renderAdminOrders(){const {data,error}=await sb.from("orders").select("*,order_items(*)").order("created_at",{ascending:false}).limit(100);$("adminContent").innerHTML=error?esc(error.message):`<h3>Orders</h3><div class="tablewrap"><table><tr><th>Order</th><th>Customer</th><th>Type</th><th>Total</th><th>Status</th><th>Update</th></tr>${(data||[]).map(o=>`<tr><td>${o.id.slice(0,8)}<div class="small muted">${new Date(o.created_at).toLocaleString()}</div></td><td>${esc(o.customer_name)}<div class="small">${esc(o.phone)}</div></td><td>${esc(o.fulfilment)}</td><td>${money(o.total)}</td><td>${esc(o.status)}</td><td><select onchange="updateOrder('${o.id}',this.value)">${["Order Placed","Order Accepted","Preparing","Ready","Out for Delivery","Delivered","Cancelled","Rejected"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></td></tr>`).join("")}</table></div>`}
+window.updateOrder=async(id,status)=>{const {error}=await sb.from("orders").update({status}).eq("id",id);if(error)toast(error.message);else toast("Order status updated")};
+async function renderCustomers(){const {data,error}=await sb.from("profiles").select("id,email,phone,full_name,created_at").order("created_at",{ascending:false}).limit(200);$("adminContent").innerHTML=error?esc(error.message):`<h3>Customers (${data?.length||0})</h3><div class="tablewrap"><table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th></tr>${(data||[]).map(u=>`<tr><td>${esc(u.full_name||"—")}</td><td>${esc(u.email||"—")}</td><td>${esc(u.phone||"—")}</td><td>${new Date(u.created_at).toLocaleDateString()}</td></tr>`).join("")}</table></div>`}
+async function renderBanners(){const {data}=await sb.from("banners").select("*").order("sort_order");$("adminContent").innerHTML=`<h3>Banners</h3><div class="panel"><div class="formgrid"><label class="field">Title<input id="bnTitle"></label><label class="field">Image URL<input id="bnImage"></label></div><button id="saveBanner">Add Banner</button></div><div class="grid">${(data||[]).map(b=>`<div class="card"><img class="foodimg" src="${esc(b.image_url)}"><div class="pad"><b>${esc(b.title||"Banner")}</b><button class="danger" onclick="deleteBanner('${b.id}')">Delete</button></div></div>`).join("")}</div>`;$("saveBanner").onclick=async()=>{const {error}=await sb.from("banners").insert({title:$("bnTitle").value,image_url:$("bnImage").value,is_active:true});if(error)toast(error.message);else renderBanners()}}
+window.deleteBanner=async id=>{if(confirm("Banner delete करें?")){const {error}=await sb.from("banners").delete().eq("id",id);if(error)toast(error.message);else renderBanners()}};
+async function renderReports(){const {data}=await sb.from("orders").select("total,status,created_at").order("created_at",{ascending:false}).limit(1000);const delivered=(data||[]).filter(x=>x.status==="Delivered");const revenue=delivered.reduce((s,x)=>s+Number(x.total),0);$("adminContent").innerHTML=`<h3>Sales Reports</h3><div class="stats"><div class="stat">Total Orders<b>${data?.length||0}</b></div><div class="stat">Delivered Orders<b>${delivered.length}</b></div><div class="stat">Delivered Revenue<b>${money(revenue)}</b></div></div><div class="panel"><h4>Recent Orders</h4>${(data||[]).slice(0,15).map(x=>`<p class="row between"><span>${new Date(x.created_at).toLocaleDateString()} · ${esc(x.status)}</span><b>${money(x.total)}</b></p>`).join("")}</div>`}
+async function renderAdmins(){if(!isOwner){$("adminContent").innerHTML="<p>केवल Owner Admin Accounts manage कर सकता है।</p>";return;}const {data}=await sb.from("profiles").select("id,email,is_admin,is_owner").eq("is_admin",true);$("adminContent").innerHTML=`<h3>Admin Management</h3><div class="notice">Admin जोड़ने के लिए उस व्यक्ति का Supabase Auth account पहले बनवाएँ। फिर उसका exact email नीचे डालें।</div><div class="row"><input id="adminEmail" type="email" placeholder="admin@example.com"><button id="grantAdmin">Grant Admin</button></div><div class="tablewrap"><table><tr><th>Email</th><th>Role</th><th>Action</th></tr>${(data||[]).map(a=>`<tr><td>${esc(a.email)}</td><td>${a.is_owner?"Owner":"Admin"}</td><td>${a.is_owner?"Protected":`<button class="danger" onclick="revokeAdmin('${a.id}')">Remove</button>`}</td></tr>`).join("")}</table></div>`;$("grantAdmin").onclick=async()=>{const email=$("adminEmail").value.trim();const {data,error}=await sb.functions.invoke("manage-admin",{body:{action:"grant",email}});if(error)toast(error.message);else{toast(data?.message||"Admin updated");renderAdmins()}}}
+window.revokeAdmin=async user_id=>{if(!confirm("इस Admin का access हटाएँ?"))return;const {data,error}=await sb.functions.invoke("manage-admin",{body:{action:"revoke",user_id}});if(error)toast(error.message);else renderAdmins()};
+async function renderSettings(){const {data}=await sb.from("store_settings").select("*").eq("id",1).maybeSingle();$("adminContent").innerHTML=`<h3>Store Settings</h3><div class="panel"><label class="field">Store Name<input id="storeName" value="${esc(data?.store_name||"Vivek Food Center")}"></label><label class="field">Delivery Charge (₹)<input id="deliveryCharge" type="number" value="${data?.delivery_charge||0}"></label><label><input id="storeOpen" type="checkbox" style="width:auto" ${data?.is_open===false?"":"checked"}> Store Open</label><p><button id="saveSettings">Save Settings</button></p></div>`;$("saveSettings").onclick=async()=>{const {error}=await sb.from("store_settings").upsert({id:1,store_name:$("storeName").value,delivery_charge:Number($("deliveryCharge").value),is_open:$("storeOpen").checked});if(error)toast(error.message);else toast("Settings saved")}}
+$("loginBtn").onclick=async()=>{if(session){await sb.auth.signOut();return;}$("authDialog").showModal()};
+$("googleLogin").onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href}});if(error)toast(error.message)};
+$("emailOtp").onclick=async()=>{const email=$("emailInput").value.trim();const {error}=await sb.auth.signInWithOtp({email});toast(error?"Error: "+error.message:"Email OTP / sign-in link भेज दिया गया।")};
+$("phoneOtp").onclick=async()=>{const phone=$("phoneInput").value.trim();const {error}=await sb.auth.signInWithOtp({phone});toast(error?"Error: "+error.message:"SMS OTP भेज दिया गया।")};
+$("verifyOtp").onclick=async()=>{const email=$("emailInput").value.trim(),phone=$("phoneInput").value.trim(),token=$("otpInput").value.trim();const {error}=await sb.auth.verifyOtp(email?{email,token,type:"email"}:{phone,token,type:"sms"});toast(error?error.message:"Login successful")};
+$("cartBtn").onclick=()=>{renderCart();$("cartDialog").showModal()};$("closeCart").onclick=()=>$("cartDialog").close();$("placeOrder").onclick=placeOrder;$("fulfilment").onchange=()=> $("addressField").classList.toggle("hidden",$("fulfilment").value==="pickup");
+$("adminBtn").onclick=adminCheck;$("backStore").onclick=()=>{$("adminView").classList.add("hidden");$("storeView").classList.remove("hidden")};$("adminTabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(b)showTab(b.dataset.tab)};
+$("saveProduct").onclick=saveProduct;$("closeEdit").onclick=()=>$("editDialog").close();
+$("search").oninput=()=>{const q=$("search").value.toLowerCase(),cat=$("categoryFilter").value;document.querySelectorAll("#productGrid .card").forEach(el=>{const t=el.innerText.toLowerCase();el.classList.toggle("hidden",!t.includes(q)||(cat&&!t.includes(cat.toLowerCase())))})};$("categoryFilter").onchange=()=>$("search").dispatchEvent(new Event("input"));
+$("year").textContent=new Date().getFullYear();
+sb.auth.onAuthStateChange(async(_event,newSession)=>{session=newSession;await loadProfile();setUserUI();await loadMyOrders();});
+(async()=>{if(SUPABASE_URL.startsWith("YOUR_")){$("productGrid").innerHTML='<div class="notice">पहले इस फाइल में Supabase Project URL और Publishable Key डालें। फिर SQL setup चलाएँ।</div>';return;}const {data}=await sb.auth.getSession();session=data.session;await loadProfile();await loadStore();await loadMyOrders();})();
+</script>
+</body></html>
